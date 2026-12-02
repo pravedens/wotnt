@@ -2,6 +2,7 @@
   <NuxtLink
     :to="`/events/${event.slug}`"
     class="block bg-white/10 hover:bg-white/20 transition rounded-2xl overflow-hidden border border-white/10"
+    :class="{ 'line-through opacity-50': event.is_past }"
   >
     <div v-if="event.image_url" class="aspect-video overflow-hidden">
       <img

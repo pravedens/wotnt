@@ -12,6 +12,7 @@ export interface Event {
   is_public: boolean
   attendees_count: number
   is_attending: boolean
+  is_past: boolean
 }
 
 export interface AttendResponse {

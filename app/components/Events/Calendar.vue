@@ -26,6 +26,9 @@
           day.isCurrentMonth ? 'text-white' : 'text-white/20',
           day.isToday ? 'ring-1 ring-blue-400' : '',
           day.events.length ? 'hover:bg-white/10' : 'bg-white/5',
+          day.events.length && day.events.every((e) => e.is_past)
+            ? 'past-day'
+            : '', 
         ]"
         :style="
           day.events.length
@@ -87,20 +90,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import type { Event } from "~/types/event";
 
-const config = useRuntimeConfig();
 const client = useSanctumClient();
 
 const today = new Date();
-const current = ref({ year: today.getFullYear(), month: today.getMonth() });
 const currentYear = ref(today.getFullYear());
 const currentMonth = ref(today.getMonth());
 
 const weekDays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
-// 👇 Выносим getLocalIso НАРУЖУ, чтобы она была доступна и в fetchRange, и в days
 function getLocalIso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -112,20 +112,40 @@ const fetchRange = computed(() => {
   return { start: getLocalIso(start), end: getLocalIso(end) };
 });
 
-const { data: eventsData, refresh } = await useAsyncData(
-  () => `events-${fetchRange.value.start}-${fetchRange.value.end}`,
-  () =>
-    client<{ data: Event[] }>(
-      `/api/events?start=${fetchRange.value.start}&end=${fetchRange.value.end}`,
-    ),
-  { watch: [fetchRange] },
-);
+// Состояние для событий
+const events = ref<Event[]>([]);
+const loading = ref(false);
 
-const events = computed<Event[]>(() => eventsData.value?.data ?? []);
+// Функция загрузки событий
+const fetchEvents = async () => {
+  loading.value = true;
+  try {
+    const res = await client<{ data: Event[] }>(
+      `/api/events?start=${fetchRange.value.start}&end=${fetchRange.value.end}`,
+    );
+    events.value = res.data;
+    console.log("Загружены события:", events.value);
+  } catch (err) {
+    console.error("Ошибка загрузки событий:", err);
+    events.value = [];
+  } finally {
+    loading.value = false;
+  }
+};
+
+// Загружаем при монтировании и при смене месяца
+onMounted(() => {
+  fetchEvents();
+});
+
+watch(fetchRange, () => {
+  fetchEvents();
+});
 
 // Построение сетки
 const days = computed(() => {
-  const { year, month } = current.value;
+  const year = currentYear.value;
+  const month = currentMonth.value;
   const first = new Date(year, month, 1);
   const firstWeekDay = (first.getDay() + 6) % 7; // Пн = 0
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -162,7 +182,7 @@ const days = computed(() => {
   return result;
 
   function buildDay(date: Date, isCurrentMonth: boolean) {
-    const iso = getLocalIso(date); // 👈 используем внешнюю функцию
+    const iso = getLocalIso(date);
     const dayEvents = events.value.filter((e) => {
       const eDate = e.start_time.slice(0, 10);
       return eDate === iso;
@@ -177,15 +197,16 @@ const days = computed(() => {
 });
 
 const monthLabel = computed(() => {
-  const date = new Date(current.value.year, current.value.month, 1);
+  const date = new Date(currentYear.value, currentMonth.value, 1);
   return date.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
 });
 
 const selectedDay = ref<{ date: Date; events: Event[] } | null>(null);
 
 const changeMonth = (delta: number) => {
-  const d = new Date(current.value.year, current.value.month + delta, 1);
-  current.value = { year: d.getFullYear(), month: d.getMonth() };
+  const d = new Date(currentYear.value, currentMonth.value + delta, 1);
+  currentYear.value = d.getFullYear();
+  currentMonth.value = d.getMonth();
 };
 
 const openDay = (day: { date: Date; events: Event[] }) => {
@@ -201,3 +222,28 @@ const formatDay = (d: Date) =>
     year: "numeric",
   });
 </script>
+
+<style scoped>
+/* Диагональная линия для прошедших событий */
+.past-day {
+  position: relative;
+  overflow: hidden; /* Чтобы линия не выходила за края */
+}
+
+.past-day::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  /* Рисуем диагональную линию */
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent calc(50% + 1px)
+  );
+  pointer-events: none; /* Чтобы клик проходил сквозь линию */
+}
+</style>
