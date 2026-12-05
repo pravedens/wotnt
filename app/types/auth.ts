@@ -19,8 +19,8 @@ export interface AuthUser {
   church_name: string | null;
   birth_date: string | null; // Обычно приходит как строка в формате YYYY-MM-DD
   about: string | null;
-  marital_status: 'single' | 'married' | 'divorced' | 'widowed' | null;
-  gender: 'male' | 'female' | null;
+  marital_status: "single" | "married" | "divorced" | "widowed" | null;
+  gender: "male" | "female" | null;
   two_factor_enabled?: boolean;
   two_factor_confirmed?: boolean;
   has_passkeys?: boolean;
@@ -28,10 +28,12 @@ export interface AuthUser {
   // --- Аватар и согласие ---
   avatar_url: string | null; // Бэкенд отдает готовый URL (через аксессор)
   avatar_path?: string | null; // Сам путь в S3 (может не приходить на фронт, если скрыт)
-  
+
   consent_pd: boolean;
   consent_pd_at?: string | null;
   can_upload_avatar: boolean;
+  notify_events_email?: boolean;
+  notify_events_push?: boolean;
 }
 
 export interface LoginResponse {

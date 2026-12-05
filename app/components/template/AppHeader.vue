@@ -100,7 +100,7 @@ onBeforeUnmount(() => {
               {{ item.name }}
             </NuxtLink>
           </nav>
-
+            <NotificationsBell v-if="user" />
           <!-- Правый блок: гости или авторизованный -->
           <div class="hidden md:flex items-center gap-3">
             <!-- Гость -->

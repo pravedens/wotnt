@@ -13,13 +13,26 @@ export default defineNuxtConfig({
     },
   },
 
-  modules: ["nuxt-auth-sanctum", "@nuxtjs/tailwindcss", "@vite-pwa/nuxt", "@pinia/nuxt"],
+  modules: [
+    "nuxt-auth-sanctum",
+    "@nuxtjs/tailwindcss",
+    "@vite-pwa/nuxt",
+    "@pinia/nuxt",
+  ],
 
   tailwindcss: {
     cssPath: "~/assets/css/tailwind.css",
   },
 
   pwa: {
+    strategies: "injectManifest",
+    srcDir: "public",
+    filename: "sw.js",
+
+    injectManifest: {
+      swSrc: "public/sw.js",
+    },
+
     // Регистрируем Service Worker и включаем автообновление
     registerType: "autoUpdate",
 
@@ -70,16 +83,17 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       // Значения по умолчанию (для локальной разработки)
-      apiBase: 'https://api.wotnt.test:8443',
-      frontendBase: 'https://wotnt.test:8443',
-      siteUrl: 'https://wotnt.test:8443',
-      storageUrl: 'https://storage.yandexcloud.net/wotgospel-media',
+      apiBase: "https://api.wotnt.test:8443",
+      frontendBase: "https://wotnt.test:8443",
+      siteUrl: "https://wotnt.test:8443",
+      storageUrl: "https://storage.yandexcloud.net/wotgospel-media",
+      vapidPublicKey: process.env.NUXT_PUBLIC_VAPID_PUBLIC_KEY || "",
     },
   },
 
   sanctum: {
-    baseUrl: process.env.NUXT_PUBLIC_API_BASE || 'https://api.wotnt.test:8443',
-    origin: process.env.NUXT_PUBLIC_FRONTEND_BASE || 'https://wotnt.test:8443',
+    baseUrl: process.env.NUXT_PUBLIC_API_BASE || "https://api.wotnt.test:8443",
+    origin: process.env.NUXT_PUBLIC_FRONTEND_BASE || "https://wotnt.test:8443",
     mode: "cookie",
     endpoints: {
       login: "/login",
