@@ -1,9 +1,20 @@
 <template>
   <NuxtLink
     :to="`/events/${event.slug}`"
-    class="block bg-white/10 hover:bg-white/20 transition rounded-2xl overflow-hidden border border-white/10"
-    :class="{ 'line-through opacity-50': event.is_past }"
+    class="block bg-white/10 hover:bg-white/20 transition rounded-2xl overflow-hidden border border-white/10 relative"
+    :class="{
+      'line-through opacity-50': event.is_past,
+      'opacity-70 grayscale': event.status === 'cancelled'
+    }"
   >
+    <!-- Бейдж "Отменено" -->
+    <div
+      v-if="event.status === 'cancelled'"
+      class="absolute top-2 left-2 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded z-10"
+    >
+      Отменено
+    </div>
+
     <div v-if="event.image_url" class="aspect-video overflow-hidden">
       <img
         :src="event.image_url"

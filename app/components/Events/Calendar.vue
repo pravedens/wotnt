@@ -81,6 +81,7 @@
               v-for="e in selectedDay.events"
               :key="e.id"
               :event="e"
+              :class="{ 'line-through opacity-50': e.status === 'cancelled' }"
             />
           </div>
         </div>

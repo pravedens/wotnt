@@ -13,6 +13,7 @@ export interface Event {
   attendees_count: number
   is_attending: boolean
   is_past: boolean
+  status: 'active' | 'cancelled'
 }
 
 export interface AttendResponse {

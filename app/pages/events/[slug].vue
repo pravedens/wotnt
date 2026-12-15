@@ -3,7 +3,9 @@
     <div class="container mx-auto px-4">
       <!-- Загрузка -->
       <div v-if="pending" class="text-center py-12">
-        <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-white border-t-transparent"></div>
+        <div
+          class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-white border-t-transparent"
+        ></div>
       </div>
 
       <!-- Ошибка -->
@@ -46,7 +48,13 @@
             </p>
           </div>
         </header>
-
+        <!-- Сообщение об отмене -->
+        <div
+          v-if="event.status === 'cancelled'"
+          class="bg-red-500/20 border border-red-500/50 text-red-200 p-4 rounded-xl mb-6 text-center font-medium"
+        >
+          ❌ Это событие было отменено.
+        </div>
         <div
           v-if="event.is_past"
           class="bg-yellow-500/20 border border-yellow-500/50 text-yellow-200 p-4 rounded-xl mb-6 text-center font-medium"
@@ -76,7 +84,7 @@
 
         <!-- Кнопка «Я буду» -->
         <EventsAttendButton
-          v-if="!event.is_past"
+          v-if="!event.is_past && event.status !== 'cancelled'"
           :event-id="event.id"
           :initial-attending="event.is_attending"
           :initial-count="event.attendees_count"
@@ -117,13 +125,13 @@ try {
 // 👇 Извлекаем чистый текст из HTML, сохраняя переносы строк
 const plainContent = computed(() => {
   if (!event.value?.content) return "";
-  
+
   // 👇 Если мы на сервере, DOMParser недоступен, возвращаем пустую строку
-  if (import.meta.server) return ""; 
+  if (import.meta.server) return "";
 
   // Создаем виртуальный DOM и парсим HTML (только в браузере)
   const doc = new DOMParser().parseFromString(event.value.content, "text/html");
-  
+
   const elements = doc.body.querySelectorAll("p, div, li, br");
   elements.forEach((el) => {
     if (el.tagName === "BR") {
