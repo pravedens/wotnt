@@ -38,13 +38,22 @@
         class="p-4 border-b border-white/10 flex justify-between items-center"
       >
         <h3 class="text-white font-semibold">Уведомления</h3>
-        <button
-          v-if="unreadCount > 0"
-          @click="markAllAsRead"
-          class="text-xs text-blue-300 hover:text-blue-200"
-        >
-          Прочитать все
-        </button>
+        <div class="flex gap-3">
+          <button
+            v-if="unreadCount > 0"
+            @click="markAllAsRead"
+            class="text-xs text-blue-300 hover:text-blue-200"
+          >
+            Прочитать все
+          </button>
+          <button
+            v-if="notifications.some((n) => n.read_at)"
+            @click="clearRead"
+            class="text-xs text-red-300 hover:text-red-200"
+          >
+            Очистить
+          </button>
+        </div>
       </div>
 
       <div
@@ -138,6 +147,16 @@ const markAllAsRead = async () => {
   }
 };
 
+const clearRead = async () => {
+  try {
+    await client("/api/user/notifications/clear-read", { method: "DELETE" });
+    // Убираем прочитанные из локального списка
+    notifications.value = notifications.value.filter((n) => !n.read_at);
+  } catch (e) {
+    console.error("Ошибка очистки уведомлений", e);
+  }
+};
+
 // Клик по уведомлению
 const handleClick = async (notif: any) => {
   if (!notif.read_at) {
@@ -159,8 +178,11 @@ const handleClick = async (notif: any) => {
 
 // Показываем колокольчик, только если пользователь дал согласие хотя бы на один тип уведомлений
 const shouldShowBell = computed(() => {
-  return !!user.value && (user.value.notify_events_email || user.value.notify_events_push)
-})
+  return (
+    !!user.value &&
+    (user.value.notify_events_email || user.value.notify_events_push)
+  );
+});
 
 // Форматирование даты
 const formatDate = (iso: string) => {
