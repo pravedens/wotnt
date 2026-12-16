@@ -33,11 +33,12 @@ const {
         <span
           class="bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent"
         >
-          Церкви Слово Истины! 
+          Церкви Слово Истины!
         </span>
       </h1>
       <p class="text-lg sm:text-xl text-gray-300 leading-relaxed mb-10">
-         Здесь вы найдете проповеди и анонсы предстоящих событий нашей церковной семьи.
+        Здесь вы найдете проповеди и анонсы предстоящих событий нашей церковной
+        семьи.
       </p>
       <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
         <NuxtLink
@@ -73,6 +74,9 @@ const {
     <template v-else-if="homepageData?.holiday">
       <HomeHolidayBanner :holiday="homepageData.holiday" />
     </template>
+
+    <!-- 🆕 Карусель предстоящих публичных событий -->
+    <EventsUpcomingCarousel />
 
     <!-- Последние проповеди — только на клиенте, чтобы Sanctum видел cookie -->
     <SermonLatest />

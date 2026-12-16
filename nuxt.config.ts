@@ -18,6 +18,7 @@ export default defineNuxtConfig({
     "@nuxtjs/tailwindcss",
     "@vite-pwa/nuxt",
     "@pinia/nuxt",
+    "nuxt-swiper",
   ],
 
   tailwindcss: {
