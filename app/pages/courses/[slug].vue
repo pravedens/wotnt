@@ -158,6 +158,23 @@ try {
   pending.value = false;
 }
 
+const isProfileComplete = computed(() => {
+  const u = user.value;
+  if (!u) return false;
+
+  return Boolean(
+    u.consent_pd &&
+    u.last_name &&
+    u.phone &&
+    u.avatar_path &&
+    u.city &&
+    u.church_name &&
+    u.birth_date &&
+    u.gender &&
+    u.marital_status,
+  );
+});
+
 const enroll = async () => {
   // 1. Неавторизован → регистрация с enroll
   if (!user.value) {
@@ -165,8 +182,8 @@ const enroll = async () => {
     return;
   }
 
-  // 2. Не дано согласие → профиль с enroll
-  if (!user.value.consent_pd) {
+  // 2. Профиль не заполнен → профиль с enroll
+  if (!isProfileComplete.value) {
     router.push({ path: "/auth/profile", query: { enroll: slug } });
     return;
   }
@@ -183,7 +200,6 @@ const enroll = async () => {
       course.value.enrollment_status = res.status as any;
     }
 
-    // Сообщение от бэкенда
     if (res.message) {
       if (res.status === "rejected") {
         banners.warning(res.message);
