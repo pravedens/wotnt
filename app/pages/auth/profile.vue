@@ -4,13 +4,13 @@ import QrcodeVue from "qrcode.vue";
 import { useAuthValidation } from "~/composables/useAuthValidation";
 import { usePasskeyRegister } from "@laravel/passkeys/vue";
 import { Passkeys } from "@laravel/passkeys";
+import { useRoute, useRouter } from "#imports";
 
 definePageMeta({
   layout: "default",
   middleware: ["sanctum:auth", "verified"],
 });
 
-// --- Состояние таймера ---
 const timeLeft = ref(0);
 let countdownInterval: ReturnType<typeof setInterval> | null = null;
 const TOTAL_SECONDS = 15 * 60;
@@ -19,10 +19,16 @@ const { user, refreshIdentity } = useSanctumAuth<AuthUser>();
 const config = useRuntimeConfig();
 
 const client = useSanctumClient();
+const route = useRoute();
+const router = useRouter();
+
+const enrollCourseSlug = computed(
+  () => route.query.enroll as string | undefined,
+);
+
 const banners = useBanners();
 const validation = useAuthValidation();
 
-// --- Настройки уведомлений ---
 const notifyEmail = ref(false);
 const notifyPush = ref(false);
 const pushPermission = ref<NotificationPermission>("default");
@@ -33,7 +39,6 @@ Passkeys.configure({
   },
 });
 
-// --- Состояние для формы профиля ---
 const isSaving = ref(false);
 const isUploading = ref(false);
 const avatarFile = ref<File | null>(null);
@@ -80,7 +85,6 @@ const form = reactive({
 
 const hadConsent = ref(false);
 
-// --- Состояние для 2FA ---
 const is2FAEnabled = ref(false);
 const is2FAConfirmed = ref(false);
 const qrCodeSvg = ref("");
@@ -119,7 +123,6 @@ onMounted(async () => {
   }
 });
 
-// --- Push-уведомления ---
 const requestPushPermission = async () => {
   if (!("Notification" in window)) return;
   const permission = await Notification.requestPermission();
@@ -134,7 +137,6 @@ const requestPushPermission = async () => {
       ),
     });
 
-    // Отправляем подписку сразу, чтобы пользователь не потерял её при сохранении
     await client("/api/user/notification-settings", {
       method: "PUT",
       body: {
@@ -145,19 +147,19 @@ const requestPushPermission = async () => {
     banners.success("Push-уведомления включены!");
   } else {
     banners.warning("Вы отклонили разрешение на пуши.");
-    notifyPush.value = false; // Откатываем чекбокс, если отклонили
+    notifyPush.value = false;
   }
 };
 
 function urlBase64ToUint8Array(base64String: string | undefined) {
   if (!base64String) {
-    console.error('VAPID public key is missing');
-    return new Uint8Array(0); // Пустой массив, чтобы не упасть
+    console.error("VAPID public key is missing");
+    return new Uint8Array(0);
   }
-  
-  const cleaned = base64String.replace(/[\s"']/g, '');
-  const padding = '='.repeat((4 - (cleaned.length % 4)) % 4);
-  const base64 = (cleaned + padding).replace(/\-/g, '+').replace(/_/g, '/');
+
+  const cleaned = base64String.replace(/[\s"']/g, "");
+  const padding = "=".repeat((4 - (cleaned.length % 4)) % 4);
+  const base64 = (cleaned + padding).replace(/\-/g, "+").replace(/_/g, "/");
   const rawData = window.atob(base64);
   const outputArray = new Uint8Array(rawData.length);
   for (let i = 0; i < rawData.length; ++i) {
@@ -166,7 +168,6 @@ function urlBase64ToUint8Array(base64String: string | undefined) {
   return outputArray;
 }
 
-// --- Загрузка аватара ---
 const onFileChange = (event: Event) => {
   const target = event.target as HTMLInputElement;
   if (target.files && target.files[0]) {
@@ -197,7 +198,6 @@ const uploadAvatar = async () => {
   }
 };
 
-// --- ОБЪЕДИНЕННОЕ СОХРАНЕНИЕ ПРОФИЛЯ И УВЕДОМЛЕНИЙ ---
 const saveAll = async () => {
   if (!consentGiven.value && !hadConsent.value) {
     banners.error("Необходимо согласие на обработку персональных данных.");
@@ -206,7 +206,6 @@ const saveAll = async () => {
 
   isSaving.value = true;
   try {
-    // 1. Сохраняем профиль
     await client("/api/user/extended-profile", {
       method: "PUT",
       body: {
@@ -215,7 +214,6 @@ const saveAll = async () => {
       },
     });
 
-    // 2. Сохраняем настройки уведомлений (если согласие есть)
     if (consentGiven.value) {
       await client("/api/user/notification-settings", {
         method: "PUT",
@@ -251,6 +249,20 @@ const saveAll = async () => {
       }
     }
 
+    // Если пришли с курса — отправляем заявку
+    if (enrollCourseSlug.value && consentGiven.value) {
+      try {
+        await client(`/api/courses/${enrollCourseSlug.value}/enroll`, {
+          method: "POST",
+        });
+        banners.success("Заявка отправлена преподавателю!");
+        await router.push(`/courses/${enrollCourseSlug.value}`);
+        return;
+      } catch (e: any) {
+        banners.error(e?.data?.message ?? "Не удалось отправить заявку.");
+      }
+    }
+
     banners.success("Все данные успешно сохранены!");
   } catch (error: any) {
     const serverErrors = error.response?._data?.errors;
@@ -267,7 +279,6 @@ const saveAll = async () => {
   }
 };
 
-// --- Логика 2FA ---
 const enable2FA = async () => {
   isLoading2FA.value = true;
   try {
@@ -403,7 +414,6 @@ onBeforeUnmount(async () => {
   }
 });
 
-// --- Пароль и Passkeys ---
 const isPasswordModalOpen = ref(false);
 const isChangingPassword = ref(false);
 const showPasswords = ref(false);
@@ -641,6 +651,13 @@ const updatePassword = async () => {
 
       <!-- Правая колонка: Форма и уведомления -->
       <div class="md:col-span-2 space-y-6">
+        <div
+          v-if="enrollCourseSlug"
+          class="p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg text-sm text-blue-100"
+        >
+          Чтобы записаться на курс, заполните анкету и дайте согласие на обработку персональных данных. После сохранения заявка автоматически уйдёт преподавателю на рассмотрение.
+        </div>
+
         <!-- Блок формы -->
         <div class="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-6 sm:p-8">
           <h3 class="text-lg font-semibold text-white mb-4">Дополнительная информация</h3>
@@ -740,7 +757,7 @@ const updatePassword = async () => {
       </div>
     </div>
 
-    <!-- Модалки (оставляем без изменений) -->
+    <!-- Модалки (без изменений) -->
     <Teleport to="body">
       <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0" enter-to-class="opacity-100" leave-active-class="transition duration-150 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
         <div v-if="isPasswordModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" @click.self="isPasswordModalOpen = false">

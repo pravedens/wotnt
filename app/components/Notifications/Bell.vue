@@ -160,21 +160,18 @@ const clearRead = async () => {
 // Клик по уведомлению
 const handleClick = async (notif: any) => {
   if (!notif.read_at) {
-    await client(`/api/user/notifications/${notif.id}/read`, {
-      method: "POST",
-    });
-    notif.read_at = new Date().toISOString();
+    await client(`/api/user/notifications/${notif.id}/read`, { method: 'POST' })
+    notif.read_at = new Date().toISOString()
   }
 
-  // Переход по ссылке, если есть slug
-  if (notif.data.slug) {
-    router.push(`/events/${notif.data.slug}`);
-  } else if (notif.data.event_id) {
-    router.push("/events"); // Запасной вариант
+  if (notif.data.url) {
+    window.location.href = notif.data.url  // админка — полный URL
+  } else if (notif.data.slug) {
+    router.push(`/events/${notif.data.slug}`)
   }
 
-  isOpen.value = false;
-};
+  isOpen.value = false
+}
 
 // Показываем колокольчик, только если пользователь дал согласие хотя бы на один тип уведомлений
 const shouldShowBell = computed(() => {

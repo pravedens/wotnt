@@ -7,6 +7,7 @@ const footerLinks = [
     links: [
       { name: "Проповеди", href: "/sermons" },
       { name: "Календарь", href: "/events" },
+      { name: "Ученичество", href: "/discipleship" },
     ],
   },
   {

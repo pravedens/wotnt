@@ -29,7 +29,7 @@ export interface AuthUser {
   avatar_url: string | null; // Бэкенд отдает готовый URL (через аксессор)
   avatar_path?: string | null; // Сам путь в S3 (может не приходить на фронт, если скрыт)
 
-  consent_pd: boolean;
+  consent_pd?: boolean;
   consent_pd_at?: string | null;
   can_upload_avatar: boolean;
   notify_events_email?: boolean;
