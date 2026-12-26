@@ -1,3 +1,10 @@
+export interface CourseLessonVideo {
+  platform: 'rutube'
+  url: string | null
+  can_view: boolean
+  message: string | null
+}
+
 export interface CourseLesson {
   id: number;
   title: string;
@@ -9,7 +16,7 @@ export interface CourseLesson {
   content?: string | null;
   practice?: string | null;
   scriptures?: LessonScripture[];
-  video?: { platform: string; url: string } | null;
+  video?: CourseLessonVideo | null;
   test?: Test | null;
   is_completed: boolean;
   is_available: boolean;

@@ -44,7 +44,7 @@ export interface PostComment {
 
 export interface PostVideo {
   platform: 'rutube' | 'vk'
-  url: string
+  url: string | null
   can_view: boolean
   message: string | null
 }

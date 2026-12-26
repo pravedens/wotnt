@@ -116,8 +116,7 @@
         </SermonCollapsibleBlock>
 
         <!-- Видео -->
-
-        <SermonVideoPlayer v-if="post.video" :video="post.video" />
+        <VideoPlayer v-if="post.video" :video="post.video" class="mb-8" />
 
         <!-- Аудио -->
         <ClientOnly>
@@ -250,15 +249,16 @@ const fetchPost = async () => {
 
     // 🔥 Обработка 403 (нет прав)
     if (err?.status === 403) {
-      error.value = err.data?.message || "У вас нет прав на просмотр этой проповеди.";
-    } 
+      error.value =
+        err.data?.message || "У вас нет прав на просмотр этой проповеди.";
+    }
     // Обработка 404 (не найдено)
     else if (err?.status === 404) {
       throw createError({
         statusCode: 404,
         statusMessage: "Проповедь не найдена",
       });
-    } 
+    }
     // Обработка остальных ошибок
     else {
       error.value = "Не удалось загрузить проповедь. Попробуйте позже.";
