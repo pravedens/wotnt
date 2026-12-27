@@ -20,6 +20,7 @@ export interface CourseLesson {
   test?: Test | null;
   is_completed: boolean;
   is_available: boolean;
+  next_lesson_id?: number | null;
 }
 
 export interface LessonScripture {
@@ -65,4 +66,19 @@ export interface TestQuestion {
   question: string;
   position: number;
   answers: { id: number; answer: string }[];
+}
+
+export interface CertificateItem {
+  id: number;
+  certificate_uuid: string | null;
+  issued_at: string | null;
+  pdf_url: string | null;
+  course: {
+    id: number;
+    title: string;
+  };
+}
+
+export interface CertificateListResponse {
+  data: CertificateItem[];
 }

@@ -158,13 +158,58 @@
           </p>
         </section>
 
-        <div class="text-center mt-8">
+        <p v-if="essayStatus === 'essay_pending'" class="mt-2 text-yellow-300">
+          Эссе отправлено, ожидает проверки преподавателем.
+        </p>
+        <p v-else-if="essayStatus === 'completed'" class="mt-2 text-green-400">
+          Эссе проверено.
+        </p>
+        <p v-else-if="essayStatus === 'rejected'" class="mt-2 text-red-400">
+          Эссе отклонено преподавателем.
+        </p>
+        <p v-else-if="essayStatus" class="mt-2 text-white/70">
+          Статус: {{ essayStatus }}
+        </p>
+
+        <!-- Навигация -->
+        <div class="flex items-center justify-between mt-8">
           <NuxtLink
             :to="`/dashboard/courses/${slug}`"
             class="text-blue-300 hover:text-blue-200"
           >
             ← Назад к курсу
           </NuxtLink>
+
+          <button
+            v-if="!lesson.has_test && !lesson.has_essay && !lesson.is_completed"
+            @click="completeLesson"
+            :disabled="isCompleting"
+            class="px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500 disabled:opacity-50"
+          >
+            {{ isCompleting ? "Завершение..." : "Завершить урок" }}
+          </button>
+
+          <NuxtLink
+            v-else-if="lesson.next_lesson_id && canGoNext"
+            :to="`/dashboard/courses/${slug}/lessons/${lesson.next_lesson_id}`"
+            class="px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500"
+          >
+            Следующий урок →
+          </NuxtLink>
+
+          <span
+            v-else-if="lesson.next_lesson_id"
+            class="px-6 py-2 rounded-lg text-white/50 border border-white/10"
+          >
+            Сначала завершите текущий урок
+          </span>
+
+          <span
+            v-else
+            class="px-6 py-2 rounded-lg text-white/50 border border-white/10"
+          >
+            Это последний урок
+          </span>
         </div>
       </article>
     </div>
@@ -191,6 +236,8 @@ const essayText = ref("");
 const isSubmittingEssay = ref(false);
 const essayStatus = ref<string | null>(null);
 
+const isCompleting = ref(false);
+
 try {
   const res = await client<{ data: CourseLesson }>(`/api/lessons/${lessonId}`);
   lesson.value = res.data;
@@ -202,18 +249,43 @@ try {
 
 const stripHtml = (html: string) => html.replace(/<[^>]*>/g, "");
 
+const canGoNext = computed(() => {
+  const l = lesson.value;
+  if (!l || !l.next_lesson_id) return false;
+  if (l.has_test) return testResult.value?.passed === true || l.is_completed;
+  if (l.has_essay) return !!essayStatus.value || l.is_completed;
+  return l.is_completed;
+});
+
+const completeLesson = async () => {
+  if (!lesson.value) return;
+  isCompleting.value = true;
+  try {
+    await client(`/api/lessons/${lessonId}/complete`, { method: "POST" });
+    lesson.value.is_completed = true;
+  } catch (e: any) {
+    error.value = e?.data?.message ?? "Не удалось завершить урок.";
+  } finally {
+    isCompleting.value = false;
+  }
+};
+
 const submitTest = async () => {
   if (!lesson.value) return;
   isSubmittingTest.value = true;
   try {
-    const res = await client<{ score: number; passed: boolean }>(
-      `/api/lessons/${lessonId}/test`,
-      {
-        method: "POST",
-        body: { answers: testAnswers },
-      },
-    );
+    const res = await client<{
+      score: number;
+      passed: boolean;
+      status?: string;
+    }>(`/api/lessons/${lessonId}/test`, {
+      method: "POST",
+      body: { answers: testAnswers },
+    });
     testResult.value = res;
+    if (res.passed && !lesson.value.has_essay) {
+      lesson.value.is_completed = true;
+    }
   } catch (e: any) {
     error.value = e?.data?.message ?? "Ошибка при проверке теста.";
   } finally {
@@ -227,10 +299,7 @@ const submitEssay = async () => {
   try {
     const res = await client<{ status: string }>(
       `/api/lessons/${lessonId}/essay`,
-      {
-        method: "POST",
-        body: { essay_text: essayText.value },
-      },
+      { method: "POST", body: { essay_text: essayText.value } },
     );
     essayStatus.value = res.status;
   } catch (e: any) {

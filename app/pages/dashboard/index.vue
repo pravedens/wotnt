@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AuthUser } from "~/types/auth";
 import type { HomepageResponse } from "~/types/home";
+import type { Course, CertificateListResponse } from "~/types/course";
 
 definePageMeta({
   middleware: "sanctum:auth",
@@ -16,10 +17,28 @@ const { data: dashboardData } = await useAsyncData(
   { lazy: true },
 );
 
+const { data: myCourses } = await useAsyncData(
+  "dashboard-my-courses",
+  () => client<{ data: Course[] }>("/api/courses/my"),
+  { lazy: true },
+);
+
+const { data: myCertificates } = await useAsyncData(
+  "dashboard-my-certificates",
+  () => client<CertificateListResponse>("/api/my/certificates"),
+  { lazy: true },
+);
+
+const formatDate = (d: string) =>
+  new Date(d).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
 const refreshing = ref(false);
 const EMAIL_UNVERIFIED_KEY = "email-unverified";
 
-// Переменная для отслеживания времени ухода со вкладки
 let lastHiddenTime = 0;
 
 const refreshUser = async (showError = true) => {
@@ -69,14 +88,10 @@ const resendVerification = async () => {
   }
 };
 
-// --- ЛОГИКА ОБНОВЛЕНИЯ ПРИ ВОЗВРАТЕ НА ВКЛАДКУ ---
-
 const handleVisibilityChange = () => {
   if (document.visibilityState === "hidden") {
-    // Запоминаем время, когда пользователь ушёл со вкладки
     lastHiddenTime = Date.now();
   } else if (document.visibilityState === "visible") {
-    // Если прошло больше 2 секунд, обновляем данные (без спама ошибками)
     if (Date.now() - lastHiddenTime > 2000) {
       refreshUser(false);
     }
@@ -84,11 +99,8 @@ const handleVisibilityChange = () => {
 };
 
 onMounted(async () => {
-  // Первичная загрузка
   await refreshUser();
   syncEmailBanner();
-
-  // Подписываемся на изменение видимости вкладки
   document.addEventListener("visibilitychange", handleVisibilityChange);
 });
 
@@ -96,7 +108,6 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
 
-// Обновление баннера при изменении user
 watch(user, () => {
   syncEmailBanner();
 });
@@ -242,7 +253,6 @@ const handleLogout = async () => {
       </div>
 
       <div v-else-if="user" class="space-y-4">
-        <!-- Плашка о том, что email не подтверждён -->
         <div
           class="flex items-start gap-3 p-4 bg-amber-500/20 border border-amber-500/50 rounded-lg text-amber-200 text-sm"
         >
@@ -270,7 +280,6 @@ const handleLogout = async () => {
           </div>
         </div>
 
-        <!-- Блок с кнопкой и подсказкой -->
         <div class="pt-2">
           <p class="text-xs text-gray-400 mb-3">
             Не получили письмо или ссылка устарела? Проверьте папку «Спам» или
@@ -299,6 +308,110 @@ const handleLogout = async () => {
           </button>
         </div>
       </div>
+    </div>
+
+    <!-- Мои курсы -->
+    <div
+      class="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-6 sm:p-8 mb-6"
+    >
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-white">Мои курсы</h2>
+        <NuxtLink
+          to="/dashboard/courses"
+          class="text-sm text-blue-300 hover:text-blue-200"
+        >
+          Все курсы →
+        </NuxtLink>
+      </div>
+
+      <div v-if="myCourses?.data?.length" class="grid gap-4 sm:grid-cols-2">
+        <NuxtLink
+          v-for="course in myCourses.data"
+          :key="course.id"
+          :to="`/dashboard/courses/${course.slug}`"
+          class="group flex gap-4 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition"
+        >
+          <div
+            class="w-24 h-16 rounded-lg overflow-hidden bg-blue-900/40 shrink-0"
+          >
+            <img
+              v-if="course.thumbnail_url"
+              :src="course.thumbnail_url"
+              :alt="course.title"
+              class="w-full h-full object-cover"
+            />
+          </div>
+          <div class="min-w-0">
+            <p
+              class="text-white font-medium truncate group-hover:text-blue-200"
+            >
+              {{ course.title }}
+            </p>
+            <p class="text-xs text-gray-400 mt-1">
+              {{
+                course.enrollment_status === "completed"
+                  ? "Курс завершён"
+                  : "В процессе"
+              }}
+            </p>
+          </div>
+        </NuxtLink>
+      </div>
+
+      <p v-else class="text-sm text-gray-400">
+        У вас пока нет назначенных курсов.
+        <NuxtLink
+          to="/dashboard/courses"
+          class="text-blue-300 hover:text-blue-200"
+        >
+          Перейти в каталог
+        </NuxtLink>
+      </p>
+    </div>
+
+    <!-- Мои сертификаты -->
+    <div
+      class="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-6 sm:p-8 mb-6"
+    >
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-white">Мои сертификаты</h2>
+        <NuxtLink
+          to="/dashboard/certificates"
+          class="text-sm text-blue-300 hover:text-blue-200"
+        >
+          Все сертификаты →
+        </NuxtLink>
+      </div>
+
+      <div v-if="myCertificates?.data?.length" class="space-y-3">
+        <div
+          v-for="cert in myCertificates.data"
+          :key="cert.id"
+          class="flex items-center justify-between gap-4 p-4 rounded-xl bg-white/5 border border-white/10"
+        >
+          <div class="min-w-0">
+            <p class="text-white font-medium truncate">
+              {{ cert.course.title }}
+            </p>
+            <p class="text-xs text-gray-400 mt-1">
+              Выдан: {{ cert.issued_at ? formatDate(cert.issued_at) : "—" }}
+            </p>
+          </div>
+          <a
+            v-if="cert.pdf_url"
+            :href="cert.pdf_url"
+            target="_blank"
+            rel="noopener"
+            class="text-sm text-blue-300 hover:text-blue-200 whitespace-nowrap"
+          >
+            Скачать
+          </a>
+        </div>
+      </div>
+
+      <p v-else class="text-sm text-gray-400">
+        Сертификатов пока нет. Завершите курс, чтобы получить сертификат.
+      </p>
     </div>
 
     <!-- Блоки дней рождения и ушедших -->
