@@ -1,5 +1,5 @@
 export interface CourseLessonVideo {
-  platform: 'rutube'
+  platform: 'rutube' | 'vk'
   url: string | null
   can_view: boolean
   message: string | null
@@ -51,6 +51,7 @@ export interface Course {
   status: string;
   topics_count: number;
   enrollment_status: "pending" | "approved" | "rejected" | "completed" | null;
+  can_manage?: boolean;
   topics?: CourseTopic[];
 }
 

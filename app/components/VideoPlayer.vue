@@ -9,7 +9,7 @@
 
     <div v-else class="aspect-video rounded-lg overflow-hidden">
       <iframe
-        v-if="rutubeEmbedUrl"
+        v-if="video.platform === 'rutube' && rutubeEmbedUrl"
         width="100%"
         height="100%"
         :src="rutubeEmbedUrl"
@@ -19,6 +19,18 @@
         loading="lazy"
         referrerpolicy="origin"
       ></iframe>
+
+      <iframe
+        v-else-if="video.platform === 'vk' && vkEmbedUrl"
+        width="100%"
+        height="100%"
+        :src="vkEmbedUrl"
+        frameborder="0"
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        allowfullscreen
+        loading="lazy"
+      ></iframe>
+
       <div v-else class="flex items-center justify-center h-full text-white/60">
         Не удалось определить ID видео
       </div>
@@ -27,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed } from 'vue'
 
 interface VideoData {
   platform: 'rutube' | 'vk'
@@ -39,36 +51,45 @@ interface VideoData {
 const props = defineProps<{ video: VideoData | null }>()
 
 const rutubeEmbedUrl = computed(() => {
-  if (!props.video || props.video.platform !== "rutube") return "";
-  const url = props.video.url;
-  if (!url) return "";
+  if (!props.video || props.video.platform !== 'rutube') return ''
+  const url = props.video.url
+  if (!url) return ''
 
-  // Уже embed-URL
-  if (url.includes("/play/embed/")) return url;
+  if (url.includes('/play/embed/')) return url
 
-  // Приватная ссылка: /video/private/{id}/?p={key}
-  const privateMatch = url.match(/\/video\/private\/([^/?#]+)/);
+  const privateMatch = url.match(/\/video\/private\/([^/?#]+)/)
   if (privateMatch) {
     try {
-      const u = new URL(url);
-      const key = u.searchParams.get("p");
-      if (key) {
-        return `https://rutube.ru/play/embed/${privateMatch[1]}/?p=${key}`;
-      }
+      const u = new URL(url)
+      const key = u.searchParams.get('p')
+      if (key) return `https://rutube.ru/play/embed/${privateMatch[1]}/?p=${key}`
     } catch {}
   }
 
-  // Публичная ссылка: /video/{id}
-  const publicMatch = url.match(/\/video\/([^/?#]+)/);
-  if (publicMatch) {
-    return `https://rutube.ru/play/embed/${publicMatch[1]}`;
+  const publicMatch = url.match(/\/video\/([^/?#]+)/)
+  if (publicMatch) return `https://rutube.ru/play/embed/${publicMatch[1]}`
+
+  if (/^[a-f0-9]{32}$/i.test(url)) return `https://rutube.ru/play/embed/${url}`
+
+  return ''
+})
+
+const vkEmbedUrl = computed(() => {
+  if (!props.video || props.video.platform !== 'vk') return ''
+  const url = props.video.url
+  if (!url) return ''
+
+  if (url.includes('video_ext.php') || url.includes('/app/embed/')) return url
+
+  const liveMatch = url.match(/live-(-?\d+)_(\d+)/)
+  if (liveMatch) {
+    const [, ownerId, recordId] = liveMatch
+    return `https://live.vkvideo.ru/app/embed/${ownerId}/${recordId}`
   }
 
-  // Просто ID
-  if (/^[a-f0-9]{32}$/i.test(url)) {
-    return `https://rutube.ru/play/embed/${url}`;
-  }
-
-  return "";
-});
+  const videoMatch = url.match(/video(-?\d+)_(\d+)/)
+  if (!videoMatch) return ''
+  const [, oid, id] = videoMatch
+  return `https://vk.com/video_ext.php?oid=${oid}&id=${id}&hd=2`
+})
 </script>

@@ -90,7 +90,13 @@
           class="bg-white/5 border border-white/10 rounded-2xl p-6 mb-6"
         >
           <h2 class="text-lg font-semibold text-white mb-4">Тест</h2>
-          <form @submit.prevent="submitTest">
+
+          <div v-if="isStaff" class="text-xs text-white/60 mb-3">
+            Просмотр (только для преподавателя). Прохождение теста доступно
+            ученикам.
+          </div>
+
+          <form @submit.prevent="!isStaff && submitTest()">
             <div v-for="q in lesson.test.questions" :key="q.id" class="mb-4">
               <p class="text-white mb-2">{{ q.question }}</p>
               <div
@@ -103,19 +109,23 @@
                   type="checkbox"
                   :value="a.id"
                   v-model="testAnswers[q.id]"
-                  class="accent-blue-500"
+                  :disabled="isStaff"
+                  class="accent-blue-500 disabled:opacity-50"
                 />
                 <input
                   v-else
                   type="radio"
                   :value="a.id"
                   v-model="testAnswers[q.id]"
-                  class="accent-blue-500"
+                  :disabled="isStaff"
+                  class="accent-blue-500 disabled:opacity-50"
                 />
                 <label class="text-white/80">{{ a.answer }}</label>
               </div>
             </div>
+
             <button
+              v-if="!isStaff"
               type="submit"
               :disabled="isSubmittingTest"
               class="px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500 disabled:opacity-50"
@@ -134,9 +144,9 @@
           </p>
         </section>
 
-        <!-- 6. Эссе -->
+        <!-- 7. Эссе (только ученикам) -->
         <section
-          v-if="lesson.has_essay"
+          v-if="!isStaff && lesson.has_essay"
           class="bg-white/5 border border-white/10 rounded-2xl p-6 mb-6"
         >
           <h2 class="text-lg font-semibold text-white mb-3">Эссе</h2>
@@ -153,23 +163,25 @@
           >
             {{ isSubmittingEssay ? "Отправка..." : "Отправить эссе" }}
           </button>
-          <p v-if="essayStatus" class="mt-2 text-white/70">
+          <p
+            v-if="essayStatus === 'essay_pending'"
+            class="mt-2 text-yellow-300"
+          >
+            Эссе отправлено, ожидает проверки преподавателем.
+          </p>
+          <p
+            v-else-if="essayStatus === 'completed'"
+            class="mt-2 text-green-400"
+          >
+            Эссе проверено.
+          </p>
+          <p v-else-if="essayStatus === 'rejected'" class="mt-2 text-red-400">
+            Эссе отклонено преподавателем.
+          </p>
+          <p v-else-if="essayStatus" class="mt-2 text-white/70">
             Статус: {{ essayStatus }}
           </p>
         </section>
-
-        <p v-if="essayStatus === 'essay_pending'" class="mt-2 text-yellow-300">
-          Эссе отправлено, ожидает проверки преподавателем.
-        </p>
-        <p v-else-if="essayStatus === 'completed'" class="mt-2 text-green-400">
-          Эссе проверено.
-        </p>
-        <p v-else-if="essayStatus === 'rejected'" class="mt-2 text-red-400">
-          Эссе отклонено преподавателем.
-        </p>
-        <p v-else-if="essayStatus" class="mt-2 text-white/70">
-          Статус: {{ essayStatus }}
-        </p>
 
         <!-- Навигация -->
         <div class="flex items-center justify-between mt-8">
@@ -180,36 +192,56 @@
             ← Назад к курсу
           </NuxtLink>
 
-          <button
-            v-if="!lesson.has_test && !lesson.has_essay && !lesson.is_completed"
-            @click="completeLesson"
-            :disabled="isCompleting"
-            class="px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500 disabled:opacity-50"
-          >
-            {{ isCompleting ? "Завершение..." : "Завершить урок" }}
-          </button>
+          <template v-if="!isStaff">
+            <button
+              v-if="
+                !lesson.has_test && !lesson.has_essay && !lesson.is_completed
+              "
+              @click="completeLesson"
+              :disabled="isCompleting"
+              class="px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500 disabled:opacity-50"
+            >
+              {{ isCompleting ? "Завершение..." : "Завершить урок" }}
+            </button>
 
-          <NuxtLink
-            v-else-if="lesson.next_lesson_id && canGoNext"
-            :to="`/dashboard/courses/${slug}/lessons/${lesson.next_lesson_id}`"
-            class="px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500"
-          >
-            Следующий урок →
-          </NuxtLink>
+            <NuxtLink
+              v-else-if="lesson.next_lesson_id && canGoNext"
+              :to="`/dashboard/courses/${slug}/lessons/${lesson.next_lesson_id}`"
+              class="px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500"
+            >
+              Следующий урок →
+            </NuxtLink>
 
-          <span
-            v-else-if="lesson.next_lesson_id"
-            class="px-6 py-2 rounded-lg text-white/50 border border-white/10"
-          >
-            Сначала завершите текущий урок
-          </span>
+            <span
+              v-else-if="lesson.next_lesson_id"
+              class="px-6 py-2 rounded-lg text-white/50 border border-white/10"
+            >
+              Сначала завершите текущий урок
+            </span>
 
-          <span
-            v-else
-            class="px-6 py-2 rounded-lg text-white/50 border border-white/10"
-          >
-            Это последний урок
-          </span>
+            <span
+              v-else
+              class="px-6 py-2 rounded-lg text-white/50 border border-white/10"
+            >
+              Это последний урок
+            </span>
+          </template>
+
+          <template v-else>
+            <NuxtLink
+              v-if="lesson.next_lesson_id"
+              :to="`/dashboard/courses/${slug}/lessons/${lesson.next_lesson_id}`"
+              class="px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500"
+            >
+              Следующий урок →
+            </NuxtLink>
+            <span
+              v-else
+              class="px-6 py-2 rounded-lg text-white/50 border border-white/10"
+            >
+              Это последний урок
+            </span>
+          </template>
         </div>
       </article>
     </div>
@@ -218,11 +250,14 @@
 
 <script setup lang="ts">
 import type { CourseLesson } from "~/types/course";
+import type { AuthUser } from "~/types/auth";
 
 const route = useRoute();
 const client = useSanctumClient();
 const slug = route.params.slug as string;
 const lessonId = Number(route.params.id);
+
+const { user } = useSanctumAuth<AuthUser>();
 
 const lesson = ref<CourseLesson | null>(null);
 const pending = ref(true);
@@ -237,6 +272,13 @@ const isSubmittingEssay = ref(false);
 const essayStatus = ref<string | null>(null);
 
 const isCompleting = ref(false);
+
+const isStaff = computed(() => {
+  const roles = user.value?.roles?.map((r) => r.value) ?? [];
+  return roles.some((r) =>
+    ["super_admin", "teacher", "redactorCourse"].includes(r),
+  );
+});
 
 try {
   const res = await client<{ data: CourseLesson }>(`/api/lessons/${lessonId}`);
@@ -253,7 +295,7 @@ const canGoNext = computed(() => {
   const l = lesson.value;
   if (!l || !l.next_lesson_id) return false;
   if (l.has_test) return testResult.value?.passed === true || l.is_completed;
-  if (l.has_essay) return !!essayStatus.value || l.is_completed;
+  if (l.has_essay) return l.is_completed;
   return l.is_completed;
 });
 
