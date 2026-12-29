@@ -206,6 +206,14 @@ const saveAll = async () => {
 
   isSaving.value = true;
   try {
+    // Если выбран новый аватар и ещё не загружен — загружаем до проверки
+    if (avatarFile.value) {
+      await uploadAvatar();
+      if (!user.value?.avatar_path && !user.value?.avatar_url) {
+        banners.error("Не удалось загрузить фото. Попробуйте ещё раз.");
+        return;
+      }
+    }
     await client("/api/user/extended-profile", {
       method: "PUT",
       body: {
@@ -256,7 +264,7 @@ const saveAll = async () => {
         u &&
         u.last_name &&
         u.phone &&
-        u.avatar_path &&
+        (u.avatar_path || u.avatar_url) &&
         u.city &&
         u.church_name &&
         u.birth_date &&

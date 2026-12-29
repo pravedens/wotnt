@@ -183,6 +183,28 @@
           </p>
         </section>
 
+        <!-- Курс завершён -->
+        <div
+          v-if="courseCompleted"
+          class="mt-6 p-6 rounded-2xl bg-emerald-500/20 border border-emerald-500/50 text-center"
+        >
+          <h3 class="text-xl font-semibold text-emerald-200 mb-2">
+            🎉 Поздравляем! Курс успешно завершён!
+          </h3>
+          <p class="text-emerald-100/80 mb-4">
+            Сертификат доступен в вашем личном кабинете.
+          </p>
+          <NuxtLink
+            to="/dashboard/certificates"
+            class="inline-block px-6 py-2 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 transition"
+          >
+            Перейти к сертификату
+          </NuxtLink>
+          <p v-if="certificateUuid" class="text-xs text-emerald-200/60 mt-3">
+            Номер сертификата: {{ certificateUuid }}
+          </p>
+        </div>
+
         <!-- Навигация -->
         <div class="flex items-center justify-between mt-8">
           <NuxtLink
@@ -273,6 +295,9 @@ const essayStatus = ref<string | null>(null);
 
 const isCompleting = ref(false);
 
+const courseCompleted = ref(false);
+const certificateUuid = ref<string | null>(null);
+
 const isStaff = computed(() => {
   const roles = user.value?.roles?.map((r) => r.value) ?? [];
   return roles.some((r) =>
@@ -303,8 +328,18 @@ const completeLesson = async () => {
   if (!lesson.value) return;
   isCompleting.value = true;
   try {
-    await client(`/api/lessons/${lessonId}/complete`, { method: "POST" });
+    const res = await client<{
+      status: string;
+      course_completed?: boolean;
+      certificate_uuid?: string | null;
+    }>(`/api/lessons/${lessonId}/complete`, { method: "POST" });
+
     lesson.value.is_completed = true;
+
+    if (res.course_completed) {
+      courseCompleted.value = true;
+      certificateUuid.value = res.certificate_uuid ?? null;
+    }
   } catch (e: any) {
     error.value = e?.data?.message ?? "Не удалось завершить урок.";
   } finally {
@@ -320,13 +355,22 @@ const submitTest = async () => {
       score: number;
       passed: boolean;
       status?: string;
+      course_completed?: boolean;
+      certificate_uuid?: string | null;
     }>(`/api/lessons/${lessonId}/test`, {
       method: "POST",
       body: { answers: testAnswers },
     });
+
     testResult.value = res;
+
     if (res.passed && !lesson.value.has_essay) {
       lesson.value.is_completed = true;
+    }
+
+    if (res.course_completed) {
+      courseCompleted.value = true;
+      certificateUuid.value = res.certificate_uuid ?? null;
     }
   } catch (e: any) {
     error.value = e?.data?.message ?? "Ошибка при проверке теста.";
@@ -339,11 +383,21 @@ const submitEssay = async () => {
   if (!lesson.value) return;
   isSubmittingEssay.value = true;
   try {
-    const res = await client<{ status: string }>(
-      `/api/lessons/${lessonId}/essay`,
-      { method: "POST", body: { essay_text: essayText.value } },
-    );
+    const res = await client<{
+      status: string;
+      course_completed?: boolean;
+      certificate_uuid?: string | null;
+    }>(`/api/lessons/${lessonId}/essay`, {
+      method: "POST",
+      body: { essay_text: essayText.value },
+    });
+
     essayStatus.value = res.status;
+
+    if (res.course_completed) {
+      courseCompleted.value = true;
+      certificateUuid.value = res.certificate_uuid ?? null;
+    }
   } catch (e: any) {
     error.value = e?.data?.message ?? "Ошибка при отправке эссе.";
   } finally {
